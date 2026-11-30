@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f6f5f1;
+  --surface: #ffffff;
+  --surface-muted: #eeece5;
+  --ink: #14191f;
+  --ink-muted: #4b5563;
+  --hairline: #dddad0;
+  --brand: #0d5c55;
+  --brand-hover: #094540;
+  --brand-soft: #e6f2f0;
+  --brass: #a16207;
+  --brass-soft: #fef6e4;
+}
+
+@theme inline {
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: var(--font-newsreader), Georgia, serif;
+}
+
+/* Tactile hairline paper card */
+.paper-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 2px rgba(20, 25, 31, 0.04), 0 8px 24px -16px rgba(20, 25, 31, 0.08);
+}
+
+/* 3D Flashcard Flip */
+.card-flip {
+  perspective: 1100px;
+}
+
+.card-inner {
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.card-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.card-front,
+.card-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-back {
+  transform: rotateY(180deg);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #eae7df;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #bdb8ab;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8c877a;
+}

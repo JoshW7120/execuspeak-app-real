@@ -16,6 +16,7 @@ import {
   Landmark,
   Lock,
   LogOut,
+  MessageSquareHeart,
   Mic,
   Pause,
   Pencil,
@@ -27,6 +28,7 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import { BetaFeedbackModal } from './BetaFeedbackModal';
 import { DemoInquiryModal } from './DemoInquiryModal';
 import { EmailClinic } from './EmailClinic';
 import { RoleplayStudio } from './RoleplayStudio';
@@ -168,6 +170,7 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
 
   // UI chrome
   const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [toast, setToast] = useState<{ title: string; body: string } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -810,13 +813,24 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
 
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
-              href={isPro ? '/cambridge?plan=pro' : '/cambridge'}
+              href={isPro && entitlement.isDemoMode ? '/cambridge?plan=pro' : '/cambridge'}
               title="Switch to Cambridge A2-C1 Exam Prep"
               className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#14191f] hover:bg-[#eeece5] transition"
             >
               <GraduationCap className="h-3.5 w-3.5 text-[#a16207]" />
               <span>Cambridge</span>
             </Link>
+
+            <button
+              id="exec-feedback-btn"
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              title="Send Beta Feedback"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#d6d2c7] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0d5c55] hover:bg-[#e6f2f0] transition"
+            >
+              <MessageSquareHeart className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Feedback</span>
+            </button>
 
             <select
               aria-label="CEFR Level"
@@ -833,7 +847,17 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
               <option value="B1">B1–B2</option>
             </select>
 
-            {entitlement.isDemoMode && !entitlement.supabaseConfigured ? (
+            {entitlement.trial?.active ? (
+              <Link
+                id="exec-trial-badge"
+                href="/trial"
+                title={`Private Beta Pass (${entitlement.trial.code}) — ${entitlement.trial.daysRemaining} days left`}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0d5c55] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#094540] transition"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Beta · {entitlement.trial.daysRemaining}d</span>
+              </Link>
+            ) : entitlement.isDemoMode && !entitlement.supabaseConfigured ? (
               <Link
                 href={isPro ? '/app?plan=free' : '/app?plan=pro'}
                 title="Switch between Free & Pro preview modes"
@@ -2067,6 +2091,13 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
         open={demoModalOpen}
         onClose={() => setDemoModalOpen(false)}
         defaultTrack={track}
+      />
+
+      <BetaFeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        defaultPathway="executive"
+        entitlement={entitlement}
       />
 
       {toast && (

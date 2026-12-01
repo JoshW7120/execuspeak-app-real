@@ -12,12 +12,14 @@ import {
   Crown,
   GraduationCap,
   Lock,
+  MessageSquareHeart,
   Mic,
   PenTool,
   RotateCcw,
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import { BetaFeedbackModal } from './BetaFeedbackModal';
 import type { GatedCambridgePayload } from '@/data/cambridge';
 import { isProPlan } from '@/lib/entitlements';
 import type {
@@ -52,6 +54,7 @@ export function CambridgeApp({ curriculum, entitlement, initialLevel = 'B2' }: C
   const [examDate, setExamDate] = useState('');
   const [latestScaleScore, setLatestScaleScore] = useState<number | null>(null);
   const [turnsUsed, setTurnsUsed] = useState(entitlement.aiTurnsUsed);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // Use of English state
   const levelUoe = useMemo(
@@ -267,7 +270,7 @@ export function CambridgeApp({ curriculum, entitlement, initialLevel = 'B2' }: C
 
           <div className="flex items-center gap-2">
             <Link
-              href={isPro ? '/app?plan=pro' : '/app'}
+              href={isPro && entitlement.isDemoMode ? '/app?plan=pro' : '/app'}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-white px-3 py-1.5 text-xs font-semibold text-[#14191f] hover:bg-[#eeece5] transition"
             >
               <Briefcase className="h-3.5 w-3.5 text-[#0d5c55]" />
@@ -275,7 +278,28 @@ export function CambridgeApp({ curriculum, entitlement, initialLevel = 'B2' }: C
               <span className="sm:hidden">Business</span>
             </Link>
 
-            {entitlement.isDemoMode && !entitlement.supabaseConfigured ? (
+            <button
+              id="cambridge-feedback-btn"
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              title="Send Beta Feedback"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0d5c55] hover:bg-[#e6f2f0] transition"
+            >
+              <MessageSquareHeart className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Feedback</span>
+            </button>
+
+            {entitlement.trial?.active ? (
+              <Link
+                id="cambridge-trial-badge"
+                href="/trial"
+                title={`Private Beta Pass (${entitlement.trial.code}) — ${entitlement.trial.daysRemaining} days left`}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0d5c55] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#094540]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Beta · {entitlement.trial.daysRemaining}d
+              </Link>
+            ) : entitlement.isDemoMode && !entitlement.supabaseConfigured ? (
               <Link
                 href={isPro ? `/cambridge?level=${level}&plan=free` : `/cambridge?level=${level}&plan=pro`}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
@@ -913,6 +937,13 @@ export function CambridgeApp({ curriculum, entitlement, initialLevel = 'B2' }: C
           </div>
         )}
       </main>
+
+      <BetaFeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        defaultPathway="cambridge"
+        entitlement={entitlement}
+      />
     </div>
   );
 }

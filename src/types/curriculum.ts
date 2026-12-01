@@ -145,6 +145,16 @@ export interface CoachingScorecard {
   provider: 'gemini' | 'demo';
 }
 
+export interface BetaTrialInfo {
+  active: boolean;
+  code: string;
+  grantedAt: string;
+  expiresAt: string;
+  daysRemaining: number;
+  name: string | null;
+  email: string | null;
+}
+
 export interface UserEntitlementContext {
   userId: string | null;
   email: string | null;
@@ -156,6 +166,7 @@ export interface UserEntitlementContext {
   supabaseConfigured: boolean;
   stripeConfigured: boolean;
   geminiConfigured: boolean;
+  trial?: BetaTrialInfo | null;
 }
 
 export interface GatedCurriculumPayload {

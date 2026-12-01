@@ -34,6 +34,25 @@ export default function PricingPage() {
       <main className="flex-1 py-14">
         <PricingSection compact />
 
+        <div className="mx-auto mt-10 max-w-4xl px-4 sm:px-6">
+          <div className="paper-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border-[#0d5c55]/25 bg-[#e6f2f0]/50 px-6 py-4">
+            <div>
+              <p className="text-sm font-bold text-[#14191f]">
+                Have a Friends &amp; Colleagues invite code?
+              </p>
+              <p className="text-xs text-[#4b5563]">
+                Unlock a free beta trial of both Executive Business Pro and Cambridge A2–C1 — no card needed.
+              </p>
+            </div>
+            <Link
+              href="/trial"
+              className="inline-flex items-center rounded-xl bg-[#0d5c55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#094540]"
+            >
+              Redeem Invite Code
+            </Link>
+          </div>
+        </div>
+
         <section className="mx-auto mt-16 max-w-4xl px-4 sm:px-6">
           <h2 className="font-editorial text-2xl font-semibold text-[#14191f]">
             Billing &amp; Enterprise FAQ

@@ -154,3 +154,24 @@ create policy "roleplay_sessions_all_own" on public.roleplay_sessions for all us
 
 -- Corporate Inquiries: public insert via API (service role reads/manages)
 create policy "corporate_inquiries_insert_any" on public.corporate_inquiries for insert with check (true);
+
+-- ----------------------------------------------------------------------------
+-- 7. Friends & Colleagues Beta Feedback
+-- ----------------------------------------------------------------------------
+create table if not exists public.beta_feedback (
+  id uuid primary key default gen_random_uuid(),
+  rating int not null check (rating between 1 and 5),
+  pathway text not null default 'both',
+  favorite_feature text,
+  fair_price text,
+  notes text,
+  tester_name text,
+  tester_email text,
+  trial_code text,
+  plan text not null default 'free',
+  created_at timestamptz not null default now()
+);
+
+alter table public.beta_feedback enable row level security;
+create policy "beta_feedback_insert_any" on public.beta_feedback for insert with check (true);
+

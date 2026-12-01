@@ -4,7 +4,8 @@ import { cookies } from 'next/headers';
 import { FREE_LIMITS, isProPlan } from '@/lib/entitlements';
 import { isGeminiConfigured } from '@/lib/gemini';
 import { isStripeConfigured } from '@/lib/stripe';
-import type { PlanTier, UserEntitlementContext } from '@/types/curriculum';
+import { TRIAL_COOKIE_NAME, verifySignedTrialToken } from '@/lib/trial';
+import type { BetaTrialInfo, PlanTier, UserEntitlementContext } from '@/types/curriculum';
 
 export function isSupabaseServerConfigured(): boolean {
   return Boolean(
@@ -49,10 +50,21 @@ export function createSupabaseAdminClient(): SupabaseClient | null {
   });
 }
 
+async function readActiveBetaTrial(): Promise<BetaTrialInfo | null> {
+  try {
+    const cookieStore = await cookies();
+    const raw = cookieStore.get(TRIAL_COOKIE_NAME)?.value;
+    return verifySignedTrialToken(raw);
+  } catch {
+    return null;
+  }
+}
+
 export async function getCurrentUserEntitlement(demoPlanOverride?: string): Promise<UserEntitlementContext> {
   const supabaseConfigured = isSupabaseServerConfigured();
   const stripeConfigured = isStripeConfigured();
   const geminiConfigured = isGeminiConfigured();
+  const activeTrial = await readActiveBetaTrial();
 
   if (supabaseConfigured) {
     const supabase = await createSupabaseServerClient();
@@ -68,29 +80,51 @@ export async function getCurrentUserEntitlement(demoPlanOverride?: string): Prom
           .eq('id', user.id)
           .maybeSingle();
 
-        const plan: PlanTier =
+        const basePlan: PlanTier =
           profile?.plan === 'pro' || profile?.plan === 'enterprise' ? profile.plan : 'free';
+        const effectivePlan: PlanTier =
+          isProPlan(basePlan) ? basePlan : activeTrial?.active ? 'pro' : 'free';
         const aiTurnsUsed = typeof profile?.ai_turns_used === 'number' ? profile.ai_turns_used : 0;
 
         return {
           userId: user.id,
           email: user.email || null,
-          fullName: profile?.full_name || null,
-          plan,
+          fullName: profile?.full_name || activeTrial?.name || null,
+          plan: effectivePlan,
           aiTurnsUsed,
-          aiTurnsLimit: isProPlan(plan) ? null : FREE_LIMITS.aiRoleplayTurns,
+          aiTurnsLimit: isProPlan(effectivePlan) ? null : FREE_LIMITS.aiRoleplayTurns,
           isDemoMode: false,
           supabaseConfigured,
           stripeConfigured,
           geminiConfigured,
+          trial: isProPlan(basePlan) ? null : activeTrial,
         };
       }
     }
   }
 
+  // Active Friends & Colleagues Beta Trial Pass (works seamlessly even without Supabase accounts)
+  if (activeTrial?.active) {
+    return {
+      userId: null,
+      email: activeTrial.email,
+      fullName: activeTrial.name,
+      plan: 'pro',
+      aiTurnsUsed: 0,
+      aiTurnsLimit: null,
+      isDemoMode: false,
+      supabaseConfigured,
+      stripeConfigured,
+      geminiConfigured,
+      trial: activeTrial,
+    };
+  }
+
   // Interactive Preview Mode (unauthenticated visitor or local setup without Supabase keys)
+  const allowDemoProQuery =
+    !supabaseConfigured && process.env.DISABLE_DEMO_PRO_QUERY !== 'true';
   const previewPlan: PlanTier =
-    !supabaseConfigured && (demoPlanOverride === 'pro' || demoPlanOverride === 'enterprise')
+    allowDemoProQuery && (demoPlanOverride === 'pro' || demoPlanOverride === 'enterprise')
       ? 'pro'
       : 'free';
 
@@ -105,5 +139,6 @@ export async function getCurrentUserEntitlement(demoPlanOverride?: string): Prom
     supabaseConfigured,
     stripeConfigured,
     geminiConfigured,
+    trial: null,
   };
 }

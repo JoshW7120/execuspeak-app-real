@@ -12,6 +12,7 @@ import {
   CreditCard,
   Crown,
   Factory,
+  GraduationCap,
   Landmark,
   Lock,
   LogOut,
@@ -21,11 +22,13 @@ import {
   Play,
   Presentation,
   ShoppingBag,
+  Sparkles,
   Square,
   Trash2,
   Volume2,
 } from 'lucide-react';
 import { DemoInquiryModal } from './DemoInquiryModal';
+import { EmailClinic } from './EmailClinic';
 import { RoleplayStudio } from './RoleplayStudio';
 import { SrsWordBank } from './SrsWordBank';
 import { FREE_LIMITS, isProPlan } from '@/lib/entitlements';
@@ -46,6 +49,7 @@ type TabId =
   | 'dashboard'
   | 'reading'
   | 'roleplay'
+  | 'email'
   | 'teleprompter'
   | 'grammar'
   | 'vocab'
@@ -150,8 +154,10 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
   const [shootoutIdx, setShootoutIdx] = useState(0);
   const [shootoutRevealed, setShootoutRevealed] = useState(false);
 
-  // Custom Scenario Builder form
+  // Custom Scenario Builder & 1-Click AI Meeting Prep state
   const [editingScenarioId, setEditingScenarioId] = useState<string | null>(null);
+  const [prepNotes, setPrepNotes] = useState('');
+  const [generatingPrep, setGeneratingPrep] = useState(false);
   const [csTitle, setCsTitle] = useState('');
   const [csName, setCsName] = useState('');
   const [csRole, setCsRole] = useState('');
@@ -164,6 +170,7 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
   const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [toast, setToast] = useState<{ title: string; body: string } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function notify(title: string, body: string) {
     setToast({ title, body });
@@ -171,7 +178,23 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }
 
-  // Hydrate persisted browser state once on mount
+  function scheduleCloudSync(payload: {
+    words?: SrsWord[];
+    customScenarios?: CustomScenarioItem[];
+    progress?: LocalProgress;
+  }) {
+    if (!entitlement.userId) return;
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      fetch('/api/user/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }, 600);
+  }
+
+  // Hydrate persisted browser state + Supabase cloud state on mount
   useEffect(() => {
     try {
       const savedPrefs = localStorage.getItem(PREFS_KEY);
@@ -208,6 +231,34 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     } catch {
       // Ignore malformed localStorage
     }
+
+    if (entitlement.userId) {
+      fetch('/api/user/sync')
+        .then((r) => r.json())
+        .then((data) => {
+          if (!data?.synced) return;
+          if (Array.isArray(data.words) && data.words.length > 0) {
+            setWords(data.words);
+            try {
+              localStorage.setItem(WORDS_KEY, JSON.stringify(data.words));
+            } catch {}
+          }
+          if (Array.isArray(data.customScenarios)) {
+            setCustomScenarios(data.customScenarios);
+            try {
+              localStorage.setItem(SCENARIOS_KEY, JSON.stringify(data.customScenarios));
+            } catch {}
+          }
+          if (data.progress) {
+            setProgress((prev) => ({
+              ...prev,
+              briefingsRead: data.progress.briefingsRead || prev.briefingsRead,
+              quizBestByTrack: data.progress.quizBestByTrack || prev.quizBestByTrack,
+            }));
+          }
+        })
+        .catch(() => {});
+    }
   }, [curriculum.tracks, entitlement.aiTurnsUsed, entitlement.userId]);
 
   function persistWords(next: SrsWord[]) {
@@ -215,6 +266,7 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     try {
       localStorage.setItem(WORDS_KEY, JSON.stringify(next));
     } catch {}
+    scheduleCloudSync({ words: next });
   }
 
   function persistScenarios(next: CustomScenarioItem[]) {
@@ -222,6 +274,7 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     try {
       localStorage.setItem(SCENARIOS_KEY, JSON.stringify(next));
     } catch {}
+    scheduleCloudSync({ customScenarios: next });
   }
 
   function persistProgress(next: LocalProgress) {
@@ -229,6 +282,7 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     try {
       localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
     } catch {}
+    scheduleCloudSync({ progress: next });
   }
 
   function savePrefs(nextTrack: TrackId, nextLevel: CefrLevel, nextAccent: AudioAccent) {
@@ -670,13 +724,47 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     [briefingTokens]
   );
 
+  async function handleGenerateMeetingPrep() {
+    if (prepNotes.trim().length < 10 || generatingPrep) {
+      notify('Add Brief Notes', 'Describe your upcoming meeting in 1–3 sentences first.');
+      return;
+    }
+    setGeneratingPrep(true);
+    try {
+      const res = await fetch('/api/meeting-prep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: prepNotes, trackLabel: trackMeta.label }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.scenario) {
+        notify('Generator Notice', data.error || 'Could not generate scenario.');
+        return;
+      }
+      const s = data.scenario;
+      setCsTitle(s.title || '');
+      setCsName(s.name || '');
+      setCsRole(s.role || '');
+      setCsOpening(s.initialMessage || '');
+      setCsFollowup(s.customFollowUp || '');
+      setCsTip(s.czechTip || '');
+      setCsPitch(s.pitchScript || '');
+      notify('Meeting Prep Ready', 'Auto-filled scenario, opening pushback & teleprompter script!');
+    } catch {
+      notify('Network Error', 'Unable to reach AI Meeting Prep API.');
+    } finally {
+      setGeneratingPrep(false);
+    }
+  }
+
   const navItems: Array<{ id: TabId; label: string }> = [
     { id: 'dashboard', label: 'Overview' },
     { id: 'reading', label: 'Briefings' },
     { id: 'roleplay', label: 'AI Simulator' },
+    { id: 'email', label: 'Email Clinic' },
     { id: 'teleprompter', label: 'Prompter' },
     { id: 'grammar', label: 'Grammar' },
-    { id: 'vocab', label: `Word Bank (${dueTrackWords} due)` },
+    { id: 'vocab', label: `Word Bank (${dueTrackWords})` },
     { id: 'workshop', label: 'Workshop' },
     { id: 'custom', label: '+ My Scenarios' },
   ];
@@ -685,13 +773,13 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     <div className="flex min-h-screen flex-col">
       {/* Top Application Header */}
       <header className="sticky top-0 z-40 border-b border-[#dddad0] bg-[#f6f5f1]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2.5 shrink-0">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <Link href="/" className="flex items-center gap-2 shrink-0">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0d5c55] text-white shadow-xs">
                 <Briefcase className="h-4 w-4" />
               </div>
-              <div>
+              <div className="hidden xl:block">
                 <span className="block text-sm font-bold tracking-tight text-[#14191f]">ExecuSpeak</span>
                 <span className="block font-mono text-[10px] uppercase tracking-wider text-[#4b5563]">
                   {trackMeta.label}
@@ -700,14 +788,14 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
             </Link>
           </div>
 
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav className="hidden items-center gap-0.5 lg:flex">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 id={`nav-${item.id}`}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`rounded-lg px-2.5 py-2 text-xs transition ${
+                className={`rounded-lg px-2 py-2 text-[11px] whitespace-nowrap transition ${
                   activeTab === item.id
                     ? 'bg-[#0d5c55] font-semibold text-white shadow-xs'
                     : item.id === 'custom'
@@ -720,7 +808,16 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Link
+              href={isPro ? '/cambridge?plan=pro' : '/cambridge'}
+              title="Switch to Cambridge A2-C1 Exam Prep"
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#14191f] hover:bg-[#eeece5] transition"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-[#a16207]" />
+              <span>Cambridge</span>
+            </Link>
+
             <select
               aria-label="CEFR Level"
               value={level}
@@ -730,10 +827,10 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
                 savePrefs(track, next, accent);
                 notify('Level Adjusted', next === 'B1' ? 'B1–B2 Operational English' : 'B2–C1 C-Suite English');
               }}
-              className="rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0d5c55] focus:outline-none"
+              className="rounded-lg border border-[#d6d2c7] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0d5c55] focus:outline-none"
             >
-              <option value="C1">B2–C1 (C-Suite)</option>
-              <option value="B1">B1–B2 (Operational)</option>
+              <option value="C1">B2–C1</option>
+              <option value="B1">B1–B2</option>
             </select>
 
             {entitlement.isDemoMode && !entitlement.supabaseConfigured ? (
@@ -1284,6 +1381,14 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
           />
         )}
 
+        {/* TAB 2B: EXECUTIVE EMAIL & TEAMS CLINIC */}
+        {activeTab === 'email' && (
+          <EmailClinic
+            onSavePhrase={(phrase, context) => savePhraseToBank(phrase, context)}
+            onNotify={notify}
+          />
+        )}
+
         {/* TAB 3: PITCH & TELEPROMPTER STUDIO */}
         {activeTab === 'teleprompter' && (
           <div className="space-y-6">
@@ -1746,8 +1851,43 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
                 My Custom Scenarios &amp; Pitch Studio
               </h2>
               <p className="mt-0.5 text-xs text-[#4b5563]">
-                Prepare for your real upcoming negotiation, vendor renewal, or board pitch—then rehearse it with Gemini AI coaching.
+                Prepare for your real upcoming negotiation, vendor renewal, or board pitch—or paste 2 sentences and let AI build the drill for you.
               </p>
+            </div>
+
+            {/* 1-Click AI Meeting Prep Generator */}
+            <div className="paper-card rounded-2xl border-[#0d5c55]/30 bg-[#e6f2f0]/40 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#0d5c55]" />
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#0d5c55]">
+                    1-Click AI Meeting Prep Generator
+                  </span>
+                </div>
+                <span className="text-[11px] text-[#374151]">
+                  Auto-fills counterpart, opening pushback &amp; teleprompter script below
+                </span>
+              </div>
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <input
+                  id="ai-meeting-prep-notes"
+                  type="text"
+                  value={prepNotes}
+                  onChange={(e) => setPrepNotes(e.target.value)}
+                  placeholder="e.g., Tomorrow I'm negotiating a 5% polymer surcharge with a BMW buyer in Munich; I want to anchor on our 24h JIT delivery and zero-defect audit."
+                  className="flex-1 rounded-xl border border-[#d6d2c7] bg-white px-3.5 py-2.5 text-xs text-[#14191f] focus:border-[#0d5c55] focus:outline-none"
+                />
+                <button
+                  id="ai-meeting-prep-btn"
+                  type="button"
+                  disabled={generatingPrep || prepNotes.trim().length < 10}
+                  onClick={handleGenerateMeetingPrep}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0d5c55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#094540] disabled:opacity-50 transition"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {generatingPrep ? 'Generating…' : 'Generate Drill'}
+                </button>
+              </div>
             </div>
 
             <div className="grid gap-6 lg:grid-cols-12">

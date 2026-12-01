@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Building2, Check, Volume2 } from 'lucide-react';
+import { ArrowRight, Building2, Check, GraduationCap, ShieldCheck, Volume2 } from 'lucide-react';
 import { DemoInquiryModal } from './DemoInquiryModal';
 import type { TrackId } from '@/types/curriculum';
 
@@ -132,18 +132,18 @@ export function BeforeAfterShowcase() {
 
 export function PricingSection({ compact = false }: { compact?: boolean }) {
   const [interval, setInterval] = useState<'monthly' | 'annual'>('annual');
-  const [loadingCheckout, setLoadingCheckout] = useState(false);
+  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
 
-  async function startProCheckout() {
-    setLoadingCheckout(true);
+  async function startCheckout(planType: 'pro_monthly' | 'pro_annual' | 'exam_pass') {
+    setLoadingPlan(planType);
     setCheckoutNotice(null);
     try {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ interval }),
+        body: JSON.stringify({ planType }),
       });
       const data = await res.json();
       if (res.ok && data.url) {
@@ -156,18 +156,18 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
       }
       if (data.demoUnlockUrl) {
         setCheckoutNotice(
-          'Stripe keys are not added to .env.local yet. Launching the interactive Pro preview so you can test every unlocked feature right now.'
+          'Stripe keys are not added in Vercel yet—opening the interactive Pro preview so you can test every unlocked feature right now.'
         );
         setTimeout(() => {
           window.location.href = data.demoUnlockUrl;
-        }, 1200);
+        }, 1100);
         return;
       }
       setCheckoutNotice(data.error || 'Unable to start checkout.');
     } catch {
       setCheckoutNotice('Network error while starting checkout.');
     } finally {
-      setLoadingCheckout(false);
+      setLoadingPlan(null);
     }
   }
 
@@ -178,10 +178,10 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
             <div className="max-w-xl">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#0d5c55]">
-                Transparent Pricing
+                Simple, High-Value Plans
               </p>
               <h2 className="font-editorial mt-2 text-3xl font-semibold tracking-tight text-[#14191f] sm:text-4xl">
-                Built for individual executives and corporate leadership teams.
+                One-time exam sprint passes, individual Pro, or corporate seats.
               </h2>
             </div>
 
@@ -217,27 +217,26 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
             </div>
           )}
 
-          <div className="mt-10 grid gap-6 lg:grid-cols-3">
-            {/* Free Tier */}
-            <div className="paper-card flex flex-col justify-between rounded-2xl p-7">
-              <div className="space-y-5">
+          <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+            {/* 1. Free Starter */}
+            <div className="paper-card flex flex-col justify-between rounded-2xl p-6">
+              <div className="space-y-4">
                 <div>
-                  <h3 className="text-base font-bold text-[#14191f]">Executive Starter</h3>
+                  <h3 className="text-base font-bold text-[#14191f]">Free Starter</h3>
                   <p className="mt-1 text-xs text-[#4b5563]">
-                    Test the workflow on real sector dossiers with zero credit card required.
+                    Try Business Module 1 and Cambridge A2–C1 demos with no card.
                   </p>
                 </div>
                 <div className="flex items-baseline gap-1">
                   <span className="font-editorial text-4xl font-semibold text-[#14191f]">€0</span>
                   <span className="text-xs text-[#6b7280]">/ forever</span>
                 </div>
-                <ul className="space-y-2.5 border-t border-[#e6e3da] pt-5 text-xs text-[#374151]">
+                <ul className="space-y-2 border-t border-[#e6e3da] pt-4 text-xs text-[#374151]">
                   {[
-                    'Module 1 unlocked in all 3 sector tracks',
-                    '5 live Gemini AI negotiation turns & scorecards',
-                    '3 Executive Grammar drills & 9 Recall questions',
-                    'SM-2 Spaced Repetition Word Bank',
-                    'B1–B2 and B2–C1 level toggle',
+                    'Module 1 in all 3 business tracks',
+                    'Sample A2–C1 Cambridge drills',
+                    '5 live Gemini AI coaching turns',
+                    'SM-2 Spaced Repetition deck',
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0d5c55]" />
@@ -248,40 +247,80 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
               </div>
               <Link
                 href="/app"
-                className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#14191f] bg-white px-4 py-3 text-xs font-semibold text-[#14191f] hover:bg-[#f6f5f1] transition"
+                className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#14191f] bg-white px-4 py-2.5 text-xs font-semibold text-[#14191f] hover:bg-[#f6f5f1] transition"
               >
-                Start Free Module 1
+                Start Free
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            {/* Executive Pro */}
-            <div className="relative flex flex-col justify-between rounded-2xl border-2 border-[#0d5c55] bg-[#14191f] p-7 text-white shadow-lg">
-              <div className="space-y-5">
+            {/* 2. Cambridge 3-Month Exam Sprint Pass (One-Time!) */}
+            <div className="paper-card flex flex-col justify-between rounded-2xl border-2 border-[#a16207]/40 p-6">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-bold text-[#14191f]">Cambridge Exam Pass</h3>
+                  <GraduationCap className="h-4 w-4 text-[#a16207]" />
+                </div>
+                <p className="text-xs text-[#4b5563]">
+                  One-time payment—no recurring subscription. Ideal for A2–C1 exam prep.
+                </p>
+                <div className="flex items-baseline gap-1">
+                  <span className="font-editorial text-4xl font-semibold text-[#14191f]">€49</span>
+                  <span className="text-xs text-[#6b7280]">/ 3 months (once)</span>
+                </div>
+                <ul className="space-y-2 border-t border-[#e6e3da] pt-4 text-xs text-[#374151]">
+                  {[
+                    'All A2 Key, B1 PET, B2 First & C1 Advanced banks',
+                    'Unlimited AI Writing 0–5 band grading',
+                    'Unlimited AI Speaking Parts 1–4 mock exams',
+                    'Exam countdown & Cambridge Scale tracker',
+                    'Full Business track access included',
+                  ].map((f) => (
+                    <li key={f} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a16207]" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <button
+                type="button"
+                onClick={() => startCheckout('exam_pass')}
+                disabled={loadingPlan !== null}
+                className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#a16207] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#854d0e] disabled:opacity-60 transition"
+              >
+                {loadingPlan === 'exam_pass' ? 'Opening…' : 'Get 3-Month Exam Pass'}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* 3. Executive Pro (Subscription) */}
+            <div className="relative flex flex-col justify-between rounded-2xl border-2 border-[#0d5c55] bg-[#14191f] p-6 text-white shadow-lg">
+              <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold">Executive Pro</h3>
-                  <span className="rounded-md bg-[#0d5c55] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-                    Most Popular
+                  <span className="rounded-md bg-[#0d5c55] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-white">
+                    All-Access
                   </span>
                 </div>
                 <p className="text-xs text-[#cbd5e1]">
-                  Full access for managers preparing weekly international meetings, audits, and board reviews.
+                  Complete Executive Business + Cambridge A2–C1 access with cloud sync.
                 </p>
-                <div className="flex items-baseline gap-1.5">
+                <div className="flex items-baseline gap-1">
                   <span className="font-editorial text-4xl font-semibold">
                     {interval === 'annual' ? '€29' : '€39'}
                   </span>
                   <span className="text-xs text-[#94a3b8]">
-                    / month {interval === 'annual' ? '(billed €349/yr)' : '· cancel anytime'}
+                    / mo {interval === 'annual' ? '(€349/yr)' : ''}
                   </span>
                 </div>
-                <ul className="space-y-2.5 border-t border-white/15 pt-5 text-xs text-[#e2e8f0]">
+                <ul className="space-y-2 border-t border-white/15 pt-4 text-xs text-[#e2e8f0]">
                   {[
-                    'All 30 Executive Briefings, 30 Roleplays & 30 Pitch Scripts',
-                    'Unlimited Gemini AI Roleplay + C-Suite Rewrite Scorecards',
-                    'Unlimited Custom Negotiation & Presentation Scenarios',
-                    'Full 30-question Recall Tests + Dynamic Word Bank Quizzes',
-                    'Cloud sync across laptop & mobile + EU VAT invoices (DIČ)',
+                    'All 30 Briefings, 30 AI Roleplays & 30 Pitches',
+                    'Executive Email & Slack/Teams Clinic',
+                    '1-Click AI Meeting Prep Generator',
+                    'Full Cambridge A2–C1 Exam Suite included',
+                    'Cloud sync + EU VAT invoices (DIČ)',
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5eead4]" />
@@ -292,36 +331,35 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
               </div>
               <button
                 type="button"
-                onClick={startProCheckout}
-                disabled={loadingCheckout}
-                className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0d5c55] px-4 py-3 text-xs font-semibold text-white hover:bg-[#11756c] disabled:opacity-60 transition"
+                onClick={() => startCheckout(interval === 'annual' ? 'pro_annual' : 'pro_monthly')}
+                disabled={loadingPlan !== null}
+                className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0d5c55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#11756c] disabled:opacity-60 transition"
               >
-                {loadingCheckout ? 'Opening Checkout…' : 'Upgrade to Executive Pro'}
+                {loadingPlan?.startsWith('pro_') ? 'Opening…' : 'Upgrade to Pro'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            {/* B2B Corporate Custom Edition */}
-            <div className="paper-card flex flex-col justify-between rounded-2xl p-7">
-              <div className="space-y-5">
+            {/* 4. Corporate & HR Teams */}
+            <div className="paper-card flex flex-col justify-between rounded-2xl p-6">
+              <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-[#14191f]">Corporate &amp; HR Teams</h3>
+                  <h3 className="text-base font-bold text-[#14191f]">Corporate Teams</h3>
                   <Building2 className="h-4 w-4 text-[#0d5c55]" />
                 </div>
                 <p className="text-xs text-[#4b5563]">
-                  Custom-branded training portal tailored to your company&apos;s products, KPIs, and leadership team.
+                  Custom-branded portal with your company KPIs, workshops, and seat billing.
                 </p>
                 <div className="flex items-baseline gap-1">
                   <span className="font-editorial text-4xl font-semibold text-[#14191f]">Custom</span>
                   <span className="text-xs text-[#6b7280]">/ 5+ seats</span>
                 </div>
-                <ul className="space-y-2.5 border-t border-[#e6e3da] pt-5 text-xs text-[#374151]">
+                <ul className="space-y-2 border-t border-[#e6e3da] pt-4 text-xs text-[#374151]">
                   {[
-                    'Dedicated company glossary & real vendor/client scenarios',
-                    'Live small-group workshops for Czech & Slovak managers',
-                    'Seat management & quarterly L&D progress reporting',
-                    'Zero-data-retention AI option for strict NDA compliance',
-                    'Annual Czech/EU B2B invoice (IČO / DIČ) via bank transfer',
+                    'Dedicated company glossary & scenarios',
+                    'Live small-group workshops & mock exams',
+                    'Quarterly L&D progress reporting',
+                    'Annual EU/Czech B2B invoice (IČO / DIČ)',
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0d5c55]" />
@@ -333,12 +371,19 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
               <button
                 type="button"
                 onClick={() => setDemoModalOpen(true)}
-                className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#eeece5] px-4 py-3 text-xs font-semibold text-[#14191f] hover:bg-[#e3e0d6] transition"
+                className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#eeece5] px-4 py-2.5 text-xs font-semibold text-[#14191f] hover:bg-[#e3e0d6] transition"
               >
-                Request 20-Min Corporate Demo
+                Request Corporate Demo
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
+          </div>
+
+          <div className="mt-6 flex items-center justify-center gap-2 text-xs text-[#4b5563]">
+            <ShieldCheck className="h-4 w-4 text-[#0d5c55]" />
+            <span>
+              <strong>7-Day Money-Back Guarantee</strong> on all individual plans · Cancel anytime in two clicks.
+            </span>
           </div>
         </div>
       </section>
@@ -348,7 +393,13 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function CorporateDemoTriggerButton({ label = 'Book Corporate Demo', className = '' }: { label?: string; className?: string }) {
+export function CorporateDemoTriggerButton({
+  label = 'Book Corporate Demo',
+  className = '',
+}: {
+  label?: string;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>

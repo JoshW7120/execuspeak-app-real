@@ -9,13 +9,16 @@ import {
   Briefcase,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Crown,
   Factory,
   GraduationCap,
+  KeyRound,
   Landmark,
   Lock,
   LogOut,
+  Mail,
   MessageSquareHeart,
   Mic,
   Pause,
@@ -23,9 +26,11 @@ import {
   Play,
   Presentation,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
+  User,
   Volume2,
 } from 'lucide-react';
 import { BetaFeedbackModal } from './BetaFeedbackModal';
@@ -171,9 +176,29 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
   // UI chrome
   const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<'nav' | 'track' | 'controls' | 'account' | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const [toast, setToast] = useState<{ title: string; body: string } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpenMenu(null);
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenu]);
 
   function notify(title: string, body: string) {
     setToast({ title, body });
@@ -760,254 +785,647 @@ export function ExecuSpeakApp({ curriculum, entitlement }: ExecuSpeakAppProps) {
     }
   }
 
-  const navItems: Array<{ id: TabId; label: string }> = [
-    { id: 'dashboard', label: 'Overview' },
-    { id: 'reading', label: 'Briefings' },
-    { id: 'roleplay', label: 'AI Simulator' },
-    { id: 'email', label: 'Email Clinic' },
-    { id: 'teleprompter', label: 'Prompter' },
-    { id: 'grammar', label: 'Grammar' },
-    { id: 'vocab', label: `Word Bank (${dueTrackWords})` },
-    { id: 'workshop', label: 'Workshop' },
-    { id: 'custom', label: '+ My Scenarios' },
+  const navItems: Array<{
+    id: TabId;
+    label: string;
+    desc: string;
+    group: 'Core Practice' | 'Mastery & Drills';
+    Icon: typeof Briefcase;
+  }> = [
+    {
+      id: 'dashboard',
+      label: 'Overview',
+      desc: 'Track progress & launch next session',
+      group: 'Core Practice',
+      Icon: Briefcase,
+    },
+    {
+      id: 'reading',
+      label: 'Briefings',
+      desc: 'Executive case studies with glossary',
+      group: 'Core Practice',
+      Icon: BookOpen,
+    },
+    {
+      id: 'roleplay',
+      label: 'AI Simulator',
+      desc: 'Live boardroom pushback & scorecard',
+      group: 'Core Practice',
+      Icon: Mic,
+    },
+    {
+      id: 'email',
+      label: 'Email Clinic',
+      desc: 'Polish drafts for C-suite & Slack',
+      group: 'Core Practice',
+      Icon: Mail,
+    },
+    {
+      id: 'custom',
+      label: '+ My Scenarios',
+      desc: '1-Click AI Meeting Prep & custom briefs',
+      group: 'Core Practice',
+      Icon: Sparkles,
+    },
+    {
+      id: 'teleprompter',
+      label: 'Prompter',
+      desc: 'Rehearse executive pitches aloud',
+      group: 'Mastery & Drills',
+      Icon: Presentation,
+    },
+    {
+      id: 'grammar',
+      label: 'Grammar',
+      desc: 'Diplomatic hedging & Czenglish fixes',
+      group: 'Mastery & Drills',
+      Icon: CheckCircle2,
+    },
+    {
+      id: 'vocab',
+      label: `Word Bank (${dueTrackWords})`,
+      desc: 'SM-2 spaced-repetition flashcards',
+      group: 'Mastery & Drills',
+      Icon: BookmarkPlus,
+    },
+    {
+      id: 'workshop',
+      label: 'Workshop',
+      desc: 'Recall quizzes, debates & shootouts',
+      group: 'Mastery & Drills',
+      Icon: Calendar,
+    },
   ];
+
+  const trackOptions: Array<{
+    id: TrackId;
+    shortLabel: string;
+    label: string;
+    desc: string;
+    Icon: typeof ShoppingBag;
+  }> = [
+    {
+      id: 'ecommerce',
+      shortLabel: 'E-Commerce',
+      label: 'E-Commerce & Retail',
+      desc: 'Omnichannel, margins & supplier negotiations',
+      Icon: ShoppingBag,
+    },
+    {
+      id: 'finance',
+      shortLabel: 'Finance & M&A',
+      label: 'Finance & M&A',
+      desc: 'Board reporting, EBITDA & due diligence',
+      Icon: Landmark,
+    },
+    {
+      id: 'industry',
+      shortLabel: 'Industry',
+      label: 'Industry & Manufacturing',
+      desc: 'Plant ops, quality audits & OEM escalations',
+      Icon: Factory,
+    },
+  ];
+
+  const activeNavItem = navItems.find((item) => item.id === activeTab) || navItems[0];
+  const ActiveNavIcon = activeNavItem.Icon;
+  const activeTrackOption = trackOptions.find((t) => t.id === track) || trackOptions[0];
+  const ActiveTrackIcon = activeTrackOption.Icon;
 
   return (
     <div className="flex min-h-screen flex-col">
-      {/* Top Application Header */}
-      <header className="sticky top-0 z-40 border-b border-[#dddad0] bg-[#f6f5f1]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <Link href="/" className="flex items-center gap-2 shrink-0">
+      {/* Clean Single-Row Corporate Header with Organized Dropdown Menus */}
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 border-b border-[#dddad0] bg-[#f6f5f1]/95 backdrop-blur"
+      >
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Left: Brand + Primary Dropdowns (Modules & Sector Track) */}
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <Link href="/" className="flex items-center gap-2.5 shrink-0 pr-1">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0d5c55] text-white shadow-xs">
                 <Briefcase className="h-4 w-4" />
               </div>
-              <div className="hidden xl:block">
-                <span className="block text-sm font-bold tracking-tight text-[#14191f]">ExecuSpeak</span>
+              <div className="hidden sm:block">
+                <span className="block text-sm font-bold tracking-tight text-[#14191f]">
+                  ExecuSpeak
+                </span>
                 <span className="block font-mono text-[10px] uppercase tracking-wider text-[#4b5563]">
-                  {trackMeta.label}
+                  Executive Suite
                 </span>
               </div>
             </Link>
-          </div>
 
-          <nav className="hidden items-center gap-0.5 lg:flex">
-            {navItems.map((item) => (
+            <div className="hidden h-6 w-px bg-[#dddad0] sm:block" />
+
+            {/* Modules Dropdown Menu */}
+            <div className="relative">
               <button
-                key={item.id}
-                id={`nav-${item.id}`}
+                id="exec-nav-dropdown"
                 type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`rounded-lg px-2 py-2 text-[11px] whitespace-nowrap transition ${
-                  activeTab === item.id
-                    ? 'bg-[#0d5c55] font-semibold text-white shadow-xs'
-                    : item.id === 'custom'
-                      ? 'bg-[#e6f2f0] font-semibold text-[#0d5c55] hover:bg-[#d4ebe7]'
-                      : 'font-medium text-[#374151] hover:bg-[#eeece5] hover:text-[#14191f]'
+                aria-expanded={openMenu === 'nav'}
+                aria-haspopup="menu"
+                onClick={() => setOpenMenu((m) => (m === 'nav' ? null : 'nav'))}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                  openMenu === 'nav'
+                    ? 'border-[#0d5c55] bg-[#0d5c55] text-white shadow-xs'
+                    : 'border-[#d6d2c7] bg-white text-[#14191f] hover:border-[#0d5c55]/50 hover:bg-[#faf9f6]'
                 }`}
               >
-                {item.label}
+                <ActiveNavIcon
+                  className={`h-3.5 w-3.5 shrink-0 ${openMenu === 'nav' ? 'text-white' : 'text-[#0d5c55]'}`}
+                />
+                <span className="max-w-[120px] truncate sm:max-w-none">{activeNavItem.label}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${openMenu === 'nav' ? 'rotate-180' : ''}`}
+                />
               </button>
-            ))}
-          </nav>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+              {openMenu === 'nav' && (
+                <div
+                  id="exec-nav-menu"
+                  role="menu"
+                  className="fixed left-3 right-3 top-[68px] z-50 max-h-[80vh] overflow-y-auto rounded-2xl border border-[#d6d2c7] bg-white p-3 shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-full sm:mt-2 sm:max-h-none sm:w-[540px]"
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(['Core Practice', 'Mastery & Drills'] as const).map((groupName) => (
+                      <div key={groupName} className="space-y-1">
+                        <div className="px-2.5 pb-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6b7280]">
+                          {groupName}
+                        </div>
+                        {navItems
+                          .filter((item) => item.group === groupName)
+                          .map((item) => {
+                            const ItemIcon = item.Icon;
+                            const selected = activeTab === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                id={`nav-${item.id}`}
+                                role="menuitem"
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab(item.id);
+                                  setOpenMenu(null);
+                                }}
+                                className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
+                                  selected
+                                    ? 'bg-[#e6f2f0] text-[#0d5c55]'
+                                    : 'text-[#14191f] hover:bg-[#f6f5f1]'
+                                }`}
+                              >
+                                <div
+                                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                                    selected
+                                      ? 'bg-[#0d5c55] text-white'
+                                      : 'bg-[#f6f5f1] text-[#0d5c55]'
+                                  }`}
+                                >
+                                  <ItemIcon className="h-3.5 w-3.5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold leading-tight">
+                                    {item.label}
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] leading-snug text-[#6b7280]">
+                                    {item.desc}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Sector Track Dropdown Menu */}
+            <div className="relative">
+              <button
+                id="exec-track-dropdown"
+                type="button"
+                aria-expanded={openMenu === 'track'}
+                aria-haspopup="menu"
+                onClick={() => setOpenMenu((m) => (m === 'track' ? null : 'track'))}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                  openMenu === 'track'
+                    ? 'border-[#0d5c55] bg-[#e6f2f0] text-[#0d5c55]'
+                    : 'border-[#d6d2c7] bg-white text-[#374151] hover:border-[#0d5c55]/50 hover:bg-[#faf9f6]'
+                }`}
+              >
+                <ActiveTrackIcon className="h-3.5 w-3.5 shrink-0 text-[#0d5c55]" />
+                <span className="hidden md:inline">{activeTrackOption.shortLabel}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${openMenu === 'track' ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {openMenu === 'track' && (
+                <div
+                  id="exec-track-menu"
+                  role="menu"
+                  className="fixed left-3 right-3 top-[68px] z-50 rounded-2xl border border-[#d6d2c7] bg-white p-2 shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-full sm:mt-2 sm:w-72"
+                >
+                  <div className="px-2.5 pb-1.5 pt-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6b7280]">
+                    Corporate Sector Track
+                  </div>
+                  <div className="space-y-1">
+                    {trackOptions.map(({ id, label, desc, Icon }) => {
+                      const selected = track === id;
+                      return (
+                        <button
+                          key={id}
+                          id={`track-btn-${id}`}
+                          role="menuitem"
+                          type="button"
+                          onClick={() => {
+                            setTrack(id);
+                            savePrefs(id, level, accent);
+                            setOpenMenu(null);
+                          }}
+                          className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
+                            selected
+                              ? 'bg-[#e6f2f0] text-[#0d5c55]'
+                              : 'text-[#14191f] hover:bg-[#f6f5f1]'
+                          }`}
+                        >
+                          <div
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                              selected ? 'bg-[#0d5c55] text-white' : 'bg-[#f6f5f1] text-[#0d5c55]'
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-semibold leading-tight">{label}</div>
+                            <div className="mt-0.5 text-[11px] leading-snug text-[#6b7280]">
+                              {desc}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Level/Audio Popover, Cambridge Switch, Feedback & Account Dropdown */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Level & Audio Settings Popover */}
+            <div className="relative">
+              <button
+                id="exec-controls-dropdown"
+                type="button"
+                aria-expanded={openMenu === 'controls'}
+                aria-haspopup="menu"
+                onClick={() => setOpenMenu((m) => (m === 'controls' ? null : 'controls'))}
+                title="Level & Audio Settings"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                  openMenu === 'controls'
+                    ? 'border-[#0d5c55] bg-[#e6f2f0] text-[#0d5c55]'
+                    : 'border-[#d6d2c7] bg-white text-[#374151] hover:bg-[#eeece5]'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#0d5c55]" />
+                <span className="hidden lg:inline">
+                  {level === 'C1' ? 'B2–C1' : 'B1–B2'} · {accent === 'en-GB' ? 'UK' : 'US'}
+                </span>
+                <ChevronDown
+                  className={`hidden h-3 w-3 lg:inline transition-transform ${openMenu === 'controls' ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {openMenu === 'controls' && (
+                <div
+                  id="exec-controls-menu"
+                  className="fixed left-3 right-3 top-[68px] z-50 rounded-2xl border border-[#d6d2c7] bg-white p-4 shadow-xl space-y-4 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72"
+                >
+                  <div>
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6b7280]">
+                      Executive Register Level
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          { val: 'C1' as CefrLevel, label: 'B2–C1 C-Suite' },
+                          { val: 'B1' as CefrLevel, label: 'B1–B2 Ops' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() => {
+                            setLevel(opt.val);
+                            savePrefs(track, opt.val, accent);
+                            notify(
+                              'Level Adjusted',
+                              opt.val === 'B1' ? 'B1–B2 Operational English' : 'B2–C1 C-Suite English'
+                            );
+                          }}
+                          className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                            level === opt.val
+                              ? 'border-[#0d5c55] bg-[#0d5c55] text-white'
+                              : 'border-[#d6d2c7] bg-[#faf9f6] text-[#374151] hover:bg-[#eeece5]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6b7280]">
+                      Voice Accent &amp; Speed
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      {(
+                        [
+                          { val: 'en-GB' as AudioAccent, label: 'UK English' },
+                          { val: 'en-US' as AudioAccent, label: 'US English' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() => {
+                            setAccent(opt.val);
+                            savePrefs(track, level, opt.val);
+                          }}
+                          className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                            accent === opt.val
+                              ? 'border-[#0d5c55] bg-[#e6f2f0] text-[#0d5c55]'
+                              : 'border-[#d6d2c7] bg-[#faf9f6] text-[#374151] hover:bg-[#eeece5]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-1.5">
+                      {[
+                        { val: 0.75, label: '0.75x' },
+                        { val: 0.95, label: '1.0x' },
+                        { val: 1.15, label: '1.15x' },
+                      ].map((spd) => (
+                        <button
+                          key={spd.val}
+                          type="button"
+                          onClick={() => setAudioRate(spd.val)}
+                          className={`rounded-lg border py-1 text-[11px] font-semibold transition ${
+                            audioRate === spd.val
+                              ? 'border-[#0d5c55] bg-[#e6f2f0] text-[#0d5c55]'
+                              : 'border-[#d6d2c7] bg-[#faf9f6] text-[#374151] hover:bg-[#eeece5]'
+                          }`}
+                        >
+                          {spd.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-[#eeece5] pt-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#4b5563]">
+                      <span className="inline-flex items-center gap-1">
+                        <Volume2 className="h-3.5 w-3.5 text-[#0d5c55]" />
+                        Volume
+                      </span>
+                      <input
+                        aria-label="Volume"
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.1}
+                        value={audioVolume}
+                        onChange={(e) => setAudioVolume(parseFloat(e.target.value))}
+                        className="w-32 accent-[#0d5c55]"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePauseSpeech}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-[#faf9f6] px-2.5 py-1.5 text-[11px] font-semibold text-[#374151] hover:bg-[#eeece5]"
+                      >
+                        <Pause className="h-3 w-3" />
+                        {speechPaused ? 'Resume Audio' : 'Pause Audio'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={stopSpeech}
+                        title="Stop audio"
+                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#d6d2c7] bg-[#faf9f6] px-2.5 py-1.5 text-[11px] font-semibold text-[#374151] hover:bg-[#eeece5]"
+                      >
+                        <Square className="h-3 w-3" />
+                        Stop
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Switch to Cambridge Pathway (desktop/tablet; also inside mobile Account menu) */}
             <Link
               href={isPro && entitlement.isDemoMode ? '/cambridge?plan=pro' : '/cambridge'}
-              title="Switch to Cambridge A2-C1 Exam Prep"
-              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#14191f] hover:bg-[#eeece5] transition"
+              title="Switch to Cambridge A2–C1 Exam Prep"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-2 text-xs font-semibold text-[#14191f] hover:bg-[#eeece5] transition"
             >
               <GraduationCap className="h-3.5 w-3.5 text-[#a16207]" />
               <span>Cambridge</span>
             </Link>
 
+            {/* Beta Feedback Trigger (desktop/tablet; also inside mobile Account menu) */}
             <button
               id="exec-feedback-btn"
               type="button"
-              onClick={() => setFeedbackOpen(true)}
+              onClick={() => {
+                setOpenMenu(null);
+                setFeedbackOpen(true);
+              }}
               title="Send Beta Feedback"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#d6d2c7] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0d5c55] hover:bg-[#e6f2f0] transition"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-2 text-xs font-semibold text-[#0d5c55] hover:bg-[#e6f2f0] transition"
             >
               <MessageSquareHeart className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Feedback</span>
             </button>
 
-            <select
-              aria-label="CEFR Level"
-              value={level}
-              onChange={(e) => {
-                const next = e.target.value === 'B1' ? 'B1' : 'C1';
-                setLevel(next);
-                savePrefs(track, next, accent);
-                notify('Level Adjusted', next === 'B1' ? 'B1–B2 Operational English' : 'B2–C1 C-Suite English');
-              }}
-              className="rounded-lg border border-[#d6d2c7] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0d5c55] focus:outline-none"
-            >
-              <option value="C1">B2–C1</option>
-              <option value="B1">B1–B2</option>
-            </select>
-
-            {entitlement.trial?.active ? (
-              <Link
-                id="exec-trial-badge"
-                href="/trial"
-                title={`Private Beta Pass (${entitlement.trial.code}) — ${entitlement.trial.daysRemaining} days left`}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#0d5c55] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#094540] transition"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Beta · {entitlement.trial.daysRemaining}d</span>
-              </Link>
-            ) : entitlement.isDemoMode && !entitlement.supabaseConfigured ? (
-              <Link
-                href={isPro ? '/app?plan=free' : '/app?plan=pro'}
-                title="Switch between Free & Pro preview modes"
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                  isPro
-                    ? 'bg-[#14191f] text-white hover:bg-[#27303a]'
-                    : 'bg-[#fef6e4] text-[#a16207] border border-amber-300 hover:bg-amber-100'
+            {/* Account & Plan Dropdown */}
+            <div className="relative">
+              <button
+                id={entitlement.trial?.active ? 'exec-trial-badge' : 'exec-account-dropdown'}
+                type="button"
+                aria-expanded={openMenu === 'account'}
+                aria-haspopup="menu"
+                onClick={() => setOpenMenu((m) => (m === 'account' ? null : 'account'))}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 text-xs font-semibold transition ${
+                  entitlement.trial?.active
+                    ? 'bg-[#0d5c55] text-white hover:bg-[#094540]'
+                    : isPro
+                      ? 'bg-[#14191f] text-white hover:bg-[#27303a]'
+                      : 'border border-amber-300 bg-[#fef6e4] text-[#a16207] hover:bg-amber-100'
                 }`}
               >
-                <Crown className="h-3.5 w-3.5" />
-                {isPro ? 'Pro Preview' : 'Free Tier → Pro'}
-              </Link>
-            ) : isPro ? (
-              <button
-                type="button"
-                onClick={openBillingPortal}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#14191f] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#27303a]"
-              >
-                <CreditCard className="h-3.5 w-3.5" />
-                Pro
+                {entitlement.trial?.active ? (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Beta · {entitlement.trial.daysRemaining}d</span>
+                  </>
+                ) : isPro ? (
+                  <>
+                    <Crown className="h-3.5 w-3.5" />
+                    <span>
+                      Pro
+                      {entitlement.isDemoMode && (
+                        <span className="hidden sm:inline"> Preview</span>
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Crown className="h-3.5 w-3.5" />
+                    <span>Free</span>
+                  </>
+                )}
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${openMenu === 'account' ? 'rotate-180' : ''}`}
+                />
               </button>
-            ) : (
-              <Link
-                href="/pricing"
-                className="inline-flex items-center gap-1 rounded-lg bg-[#0d5c55] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#094540]"
-              >
-                <Crown className="h-3.5 w-3.5" />
-                Upgrade
-              </Link>
-            )}
 
-            {entitlement.userId ? (
-              <button
-                type="button"
-                onClick={handleSignOut}
-                title={`Sign out (${entitlement.email})`}
-                className="rounded-lg border border-[#d6d2c7] bg-white p-1.5 text-[#4b5563] hover:bg-[#eeece5]"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-              </button>
-            ) : (
-              <Link
-                href="/login"
-                className="hidden sm:inline-flex rounded-lg border border-[#d6d2c7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#374151] hover:bg-[#eeece5]"
-              >
-                Sign In
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {/* Sector Track + Audio Control Strip */}
-        <div className="border-t border-[#e6e3da] bg-white px-4 py-2 sm:px-6">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'ecommerce' as TrackId, label: 'E-Commerce & Retail', Icon: ShoppingBag },
-                  { id: 'finance' as TrackId, label: 'Finance & M&A', Icon: Landmark },
-                  { id: 'industry' as TrackId, label: 'Industry & Manufacturing', Icon: Factory },
-                ]
-              ).map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  id={`track-btn-${id}`}
-                  type="button"
-                  onClick={() => {
-                    setTrack(id);
-                    savePrefs(id, level, accent);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
-                    track === id
-                      ? 'bg-[#0d5c55] font-semibold text-white'
-                      : 'bg-[#f6f5f1] font-medium text-[#374151] hover:bg-[#eeece5]'
-                  }`}
+              {openMenu === 'account' && (
+                <div
+                  id="exec-account-menu"
+                  role="menu"
+                  className="fixed left-3 right-3 top-[68px] z-50 rounded-2xl border border-[#d6d2c7] bg-white p-2 shadow-xl space-y-1 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-64"
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
+                  {entitlement.email && (
+                    <div className="border-b border-[#eeece5] px-2.5 pb-2 pt-1">
+                      <div className="truncate text-xs font-semibold text-[#14191f]">
+                        {entitlement.fullName || 'Executive Learner'}
+                      </div>
+                      <div className="truncate text-[11px] text-[#6b7280]">{entitlement.email}</div>
+                    </div>
+                  )}
 
-            <div className="flex items-center gap-2 text-xs">
-              <button
-                type="button"
-                onClick={togglePauseSpeech}
-                className="inline-flex items-center gap-1 rounded-md border border-[#d6d2c7] bg-[#faf9f6] px-2 py-1 font-medium text-[#374151] hover:bg-[#eeece5]"
-              >
-                <Pause className="h-3 w-3" />
-                {speechPaused ? 'Resume' : 'Pause'}
-              </button>
-              <button
-                type="button"
-                onClick={stopSpeech}
-                title="Stop audio"
-                className="rounded-md border border-[#d6d2c7] bg-[#faf9f6] p-1 text-[#374151] hover:bg-[#eeece5]"
-              >
-                <Square className="h-3 w-3" />
-              </button>
-              <select
-                aria-label="Audio Speed"
-                value={audioRate}
-                onChange={(e) => setAudioRate(parseFloat(e.target.value))}
-                className="rounded-md border border-[#d6d2c7] bg-[#faf9f6] px-1.5 py-1 text-[11px] font-semibold text-[#14191f]"
-              >
-                <option value={0.75}>0.75x</option>
-                <option value={0.95}>1.0x</option>
-                <option value={1.15}>1.15x</option>
-              </select>
-              <select
-                aria-label="English Accent"
-                value={accent}
-                onChange={(e) => {
-                  const next = e.target.value === 'en-US' ? 'en-US' : 'en-GB';
-                  setAccent(next);
-                  savePrefs(track, level, next);
-                }}
-                className="rounded-md border border-[#d6d2c7] bg-[#faf9f6] px-1.5 py-1 text-[11px] font-semibold text-[#14191f]"
-              >
-                <option value="en-GB">UK</option>
-                <option value="en-US">US</option>
-              </select>
-              <input
-                aria-label="Volume"
-                type="range"
-                min={0}
-                max={1}
-                step={0.1}
-                value={audioVolume}
-                onChange={(e) => setAudioVolume(parseFloat(e.target.value))}
-                className="hidden w-14 accent-[#0d5c55] sm:block"
-              />
+                  {/* Mobile-only shortcuts for Cambridge & Feedback */}
+                  <div className="border-b border-[#eeece5] pb-1 sm:hidden space-y-1">
+                    <Link
+                      href={isPro && entitlement.isDemoMode ? '/cambridge?plan=pro' : '/cambridge'}
+                      onClick={() => setOpenMenu(null)}
+                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#14191f] hover:bg-[#f6f5f1]"
+                    >
+                      <GraduationCap className="h-3.5 w-3.5 text-[#a16207]" />
+                      Switch to Cambridge A2–C1
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        setFeedbackOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-[#0d5c55] hover:bg-[#e6f2f0]"
+                    >
+                      <MessageSquareHeart className="h-3.5 w-3.5" />
+                      Send Beta Feedback
+                    </button>
+                  </div>
+
+                  {entitlement.trial?.active ? (
+                    <Link
+                      href="/trial"
+                      onClick={() => setOpenMenu(null)}
+                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#0d5c55] hover:bg-[#e6f2f0]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Beta Pass ({entitlement.trial.code}) · {entitlement.trial.daysRemaining}d left
+                    </Link>
+                  ) : entitlement.isDemoMode && !entitlement.supabaseConfigured ? (
+                    <Link
+                      href={isPro ? '/app?plan=free' : '/app?plan=pro'}
+                      onClick={() => setOpenMenu(null)}
+                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#14191f] hover:bg-[#f6f5f1]"
+                    >
+                      <Crown className="h-3.5 w-3.5 text-[#a16207]" />
+                      {isPro ? 'Switch to Free Preview' : 'Preview Pro Tier'}
+                    </Link>
+                  ) : isPro ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        openBillingPortal();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-[#14191f] hover:bg-[#f6f5f1]"
+                    >
+                      <CreditCard className="h-3.5 w-3.5 text-[#0d5c55]" />
+                      Manage Billing
+                    </button>
+                  ) : (
+                    <Link
+                      href="/pricing"
+                      onClick={() => setOpenMenu(null)}
+                      className="flex items-center gap-2 rounded-xl bg-[#e6f2f0] px-2.5 py-2 text-xs font-semibold text-[#0d5c55] hover:bg-[#d4ebe7]"
+                    >
+                      <Crown className="h-3.5 w-3.5" />
+                      Upgrade to Executive Pro
+                    </Link>
+                  )}
+
+                  {!entitlement.trial?.active && (
+                    <Link
+                      href="/trial"
+                      onClick={() => setOpenMenu(null)}
+                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#374151] hover:bg-[#f6f5f1]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5 text-[#0d5c55]" />
+                      Redeem Beta Invite Code
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setDemoModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#374151] hover:bg-[#f6f5f1]"
+                  >
+                    <Briefcase className="h-3.5 w-3.5 text-[#0d5c55]" />
+                    Corporate Team Demo
+                  </button>
+
+                  <div className="border-t border-[#eeece5] pt-1">
+                    {entitlement.userId ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          handleSignOut();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Sign Out
+                      </button>
+                    ) : (
+                      <Link
+                        href="/login"
+                        onClick={() => setOpenMenu(null)}
+                        className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#374151] hover:bg-[#f6f5f1]"
+                      >
+                        <User className="h-3.5 w-3.5 text-[#4b5563]" />
+                        Sign In / Create Account
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-        </div>
-
-        {/* Mobile Tab Strip */}
-        <div className="flex gap-1.5 overflow-x-auto border-t border-[#e6e3da] bg-[#f6f5f1] px-3 py-2 text-xs lg:hidden">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1.5 font-semibold transition ${
-                activeTab === item.id ? 'bg-[#0d5c55] text-white' : 'text-[#374151]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
       </header>
 
